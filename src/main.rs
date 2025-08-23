@@ -63,16 +63,68 @@
 //     };
 //  println!("{:?}",u);
 // }
-#[derive(Debug)] //custom derive proc macro
-struct user{
-    name:String,
-    age:u32,
+//#[derive(Debug)] //custom derive proc macro
+// struct user{
+//     name:String,
+//     age:u32,
+// }
+
+// fn main(){
+// println!() //declarative macro
+// }
+// #[post("/user")] //attribute like  procedural macro
+// fn create_user(){
+//  sqlx::query("Insert new user ()") //function like pro macro
+// }
+
+use std::convert::TryInto;
+
+// Define errors
+#[derive(Debug)]
+pub struct DeserializeError; // Simple custom error
+
+trait Serialise {
+    fn serialise(&self) -> Vec<u8>;
 }
 
-fn main(){
-println!() //declarative macro
+trait Deserialise {
+    fn deserialise(v: &[u8]) -> Result<Swap, DeserializeError>;
 }
-#[post("/user")] //attribute like  procedural macro
-fn create_user(){
- sqlx::query("Insert new user ()") //function like pro macro
+
+struct Swap {
+    qt_1: u32,
+    qt_2: u32,
+}
+
+impl Serialise for Swap {
+    fn serialise(&self) -> Vec<u8> {
+        let mut v = vec![];
+        v.extend_from_slice(&self.qt_1.to_be_bytes());
+        v.extend_from_slice(&self.qt_2.to_be_bytes());
+        v
+    }
+}
+
+impl Deserialise for Swap {
+    fn deserialise(v: &[u8]) -> Result<Swap, DeserializeError> {
+        if v.len() < 8 {
+            return Err(DeserializeError);
+        }
+
+        // convert slices to arrays
+        let qt_1 = u32::from_be_bytes(
+            v[0..4].try_into().map_err(|_| DeserializeError)?
+        );
+        let qt_2 = u32::from_be_bytes(
+            v[4..8].try_into().map_err(|_| DeserializeError)?
+        );
+        Ok(Swap { qt_1, qt_2 })
+    }
+}
+fn main() {
+    let s = Swap { qt_1: 10, qt_2: 20 };
+    let bytes = s.serialise();
+    println!("{:?}", bytes); // [0, 0, 0, 10, 0, 0, 0, 20]
+    let swap2 = Swap::deserialise(&bytes).unwrap();
+    println!("qt_1: {}, qt_2: {}", swap2.qt_1, swap2.qt_2); // 10, 20
 }
